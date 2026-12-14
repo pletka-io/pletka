@@ -81,4 +81,24 @@ func TestVersion_SourceReachedThroughPinnedParent(t *testing.T) {
 			}
 		})
 	}
+
+	// The adopt panel and endpoint offer only the pinned release: the pin is
+	// the release the chain names, and a draft chain names none.
+	for _, tc := range []struct {
+		name, consumer, want string
+	}{
+		{"pin through pinned parent", pinned, "1.0.0"},
+		{"no pin through draft parents", draft, ""},
+		{"no pin for a project outside the chain", source, ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			got, err := adoptionsource.PinnedRelease(ctx, q, tc.consumer, source)
+			if err != nil {
+				t.Fatalf("PinnedRelease: %v", err)
+			}
+			if got != tc.want {
+				t.Errorf("PinnedRelease = %q, want %q", got, tc.want)
+			}
+		})
+	}
 }
