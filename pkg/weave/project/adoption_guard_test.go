@@ -50,3 +50,23 @@ func TestContainsString(t *testing.T) {
 		t.Error("a project with no releases offers nothing")
 	}
 }
+
+// A source the project pins to a release offers that release only. Offering
+// the newest one let a project pinned to P@1.0.0 adopt from P@2.0.0, so the
+// receipt named a release the parent link does not.
+func TestAdoptableVersions(t *testing.T) {
+	live := []string{"2.0.0", "1.0.0"}
+	for _, tc := range []struct {
+		name, pinned string
+		want         []string
+	}{
+		{"draft-following parent keeps every live release", "", live},
+		{"pinned parent offers the pinned release only", "1.0.0", []string{"1.0.0"}},
+		{"pin to a withdrawn release offers nothing", "0.9.0", nil},
+	} {
+		got := adoptableVersions(live, tc.pinned)
+		if strings.Join(got, ",") != strings.Join(tc.want, ",") {
+			t.Errorf("%s: adoptableVersions = %v, want %v", tc.name, got, tc.want)
+		}
+	}
+}

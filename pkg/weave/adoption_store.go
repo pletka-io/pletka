@@ -159,6 +159,10 @@ func (s *adoptionStore) List(ctx context.Context, opts ...domain.QueryOption) ([
 	return out, nil
 }
 
+func (s *adoptionStore) PinnedRelease(ctx context.Context, projectID, sourceProjectID string) (string, error) {
+	return adoptionsource.PinnedRelease(ctx, s.queries, projectID, sourceProjectID)
+}
+
 func (s *adoptionStore) ReplaceForContext(ctx context.Context, projectID, contextEntityType, contextEntityID string, adoptions []domain.Adoption) error {
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {

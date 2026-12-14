@@ -190,6 +190,20 @@ func (h *Handler) liveReleaseVersions(ctx context.Context, projectID string) ([]
 	return out, nil
 }
 
+// adoptableVersions narrows a source's live releases to the ones this project
+// may adopt from. A source the project pins to a release offers that release
+// only: the receipt must match the parent link, and to take newer content the
+// project re-pins first. A pin to a withdrawn release offers nothing.
+func adoptableVersions(live []string, pinned string) []string {
+	if pinned == "" {
+		return live
+	}
+	if containsString(live, pinned) {
+		return []string{pinned}
+	}
+	return nil
+}
+
 func containsString(hay []string, needle string) bool {
 	for _, s := range hay {
 		if s == needle {
@@ -283,7 +297,21 @@ func (h *Handler) AdoptableEntities(w http.ResponseWriter, r *http.Request) {
 			continue
 		}
 
-		version := live[0] // newest live release
+		pinned, perr := h.weave.Adoptions().PinnedRelease(ctx, projectID, pid)
+		if perr != nil {
+			h.log.Warn("read parent pin for adoptable options", "project_id", projectID, "ancestor", pid, "err", perr)
+			continue
+		}
+		live = adoptableVersions(live, pinned)
+		src.Versions = live
+		if len(live) == 0 {
+			// shortcut: a pin to a withdrawn release shows the source with no
+			// candidates and no reason; add a reason to the picker if curators hit it.
+			sources = append(sources, src)
+			continue
+		}
+
+		version := live[0] // the pinned release, else the newest live one
 		if wantProject == pid && wantVersion != "" {
 			if !containsString(live, wantVersion) {
 				writeError(w, r, http.StatusBadRequest,
@@ -432,6 +460,17 @@ func (h *Handler) CreateProjectAdoption(w http.ResponseWriter, r *http.Request) 
 		case !containsString(live, body.SourceVersion):
 			writeError(w, r, http.StatusBadRequest,
 				fmt.Sprintf("%s has no live release %s", body.SourceProjectID, body.SourceVersion))
+			return
+		}
+		pinned, perr := h.weave.Adoptions().PinnedRelease(ctx, projectID, body.SourceProjectID)
+		if perr != nil {
+			h.log.Error("read parent pin for adopt", "project_id", projectID, "source", body.SourceProjectID, "err", perr)
+			apierror.Write(w, r, apierror.InternalWith("failed to check the parent link", perr))
+			return
+		}
+		if pinned != "" && body.SourceVersion != pinned {
+			writeError(w, r, http.StatusConflict,
+				fmt.Sprintf("%s is pinned at %s %s: adopt from that release, or re-pin first", projectID, body.SourceProjectID, pinned))
 			return
 		}
 		if ok, cerr := h.entityInRelease(ctx, body.EntityType, body.SourceProjectID, body.SourceEntityID, body.SourceVersion); cerr != nil {

@@ -208,3 +208,7 @@ func (s *detachTestAdoptionStore) ReplaceForContext(_ context.Context, projectID
 	copy(s.replaced, adoptions)
 	return nil
 }
+
+func (*detachTestAdoptionStore) PinnedRelease(context.Context, string, string) (string, error) {
+	return "", nil
+}
