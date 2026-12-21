@@ -27,4 +27,8 @@ type Adoption struct {
 type AdoptionStore interface {
 	List(ctx context.Context, opts ...QueryOption) ([]Adoption, error)
 	ReplaceForContext(ctx context.Context, projectID, contextEntityType, contextEntityID string, adoptions []Adoption) error
+	// PinnedRelease returns the release the project's parent links pin the
+	// source project at, or "" when the source is reached through a draft
+	// link or not at all.
+	PinnedRelease(ctx context.Context, projectID, sourceProjectID string) (string, error)
 }

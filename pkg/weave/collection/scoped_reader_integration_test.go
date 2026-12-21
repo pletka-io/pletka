@@ -291,3 +291,7 @@ func TestListFiltersApplyOnBothPaths(t *testing.T) {
 		}
 	}
 }
+
+func (*stubAdoptions) PinnedRelease(context.Context, string, string) (string, error) {
+	return "", nil
+}

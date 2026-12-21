@@ -56,6 +56,7 @@ type CategoryReader interface {
 type AdoptionWriter interface {
 	ReplaceForContext(ctx context.Context, projectID, contextEntityType, contextEntityID string, items []domain.Adoption) error
 	List(ctx context.Context, opts ...domain.QueryOption) ([]domain.Adoption, error)
+	PinnedRelease(ctx context.Context, projectID, sourceProjectID string) (string, error)
 }
 
 // Service composes Model business logic over Store. The override
@@ -529,6 +530,24 @@ func (s *Service) AdoptSource(ctx context.Context, projectID, sourceModelID stri
 	if s.hasAdoption(ctx, projectID, "model", source.ProjectID, source.ID) {
 		return nil
 	}
+	// A project that pins the source adopts from the pinned release only, as
+	// the adopt panel does. The live row read above proves nothing about that
+	// release: a model added to the source's draft later is not part of it.
+	pinned, err := s.adoptions.PinnedRelease(ctx, projectID, source.ProjectID)
+	if err != nil {
+		return fmt.Errorf("read parent pin for model adoption: %w", err)
+	}
+	if pinned != "" {
+		released, err := s.store.GetByIDVersion(ctx, source.ProjectID, source.ID, pinned)
+		if err != nil {
+			return fmt.Errorf("check pinned release for model adoption: %w", err)
+		}
+		if released == nil {
+			return &ErrValidation{Fields: map[string][]string{
+				"model_id": {fmt.Sprintf("%s is not part of %s %s, the release this project is pinned to; re-pin first", source.ID, source.ProjectID, pinned)},
+			}}
+		}
+	}
 
 	opts := []domain.QueryOption{
 		domain.WithProjectID(projectID),
@@ -546,6 +565,7 @@ func (s *Service) AdoptSource(ctx context.Context, projectID, sourceModelID stri
 		EntityType:        "model",
 		SourceProjectID:   source.ProjectID,
 		SourceEntityID:    source.ID,
+		SourceVersion:     pinned,
 		CreatedByID:       currentActorID(ctx),
 	}
 	merged := mergeProjectAdoptions(current, adoption)

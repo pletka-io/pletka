@@ -49,3 +49,21 @@ func Version(ctx context.Context, q *sqlcgen.Queries, projectID, sourceProjectID
 	}
 	return version, nil
 }
+
+// PinnedRelease returns the release the consumer's chain pins the source at,
+// or "" when the consumer reaches the source through a draft link or not at
+// all. The adopt panel offers, and the adopt endpoint accepts, only this
+// release for such a source: to take newer content the consumer re-pins.
+func PinnedRelease(ctx context.Context, q *sqlcgen.Queries, projectID, sourceProjectID string) (string, error) {
+	pin, err := q.WeaveAdoptionSourcePin(ctx, sqlcgen.WeaveAdoptionSourcePinParams{ProjectID: projectID, ParentProjectID: sourceProjectID})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", nil
+	}
+	if err != nil {
+		return "", fmt.Errorf("read parent link for adoption: %w", err)
+	}
+	if pin.SourceMode == string(domain.DependencySourceDraft) {
+		return "", nil
+	}
+	return pin.SourceVersion, nil
+}

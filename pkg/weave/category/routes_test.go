@@ -100,3 +100,7 @@ func TestDescriptorDeclaresSchemaContribution(t *testing.T) {
 		t.Fatal("schema form provider should be present")
 	}
 }
+
+func (descriptorAdoptionStore) PinnedRelease(context.Context, string, string) (string, error) {
+	return "", nil
+}
